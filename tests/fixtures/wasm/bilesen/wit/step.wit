@@ -1,0 +1,11 @@
+// itero:action's step interface, as src/engine/wasm/wit/world.wit has it, in
+// a world of its import alone, so std's main stays the command
+package itero:action@0.1.0;
+
+interface step {
+  not-yet: func();
+}
+
+world bilesen {
+  import step;
+}
