@@ -24,6 +24,7 @@ fn step(root: &Path) -> StepRun {
         waiting_since: None,
         quiet: 30,
         most: 120,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: String::new(),
     }
 }

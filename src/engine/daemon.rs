@@ -2209,6 +2209,7 @@ fn step_run(ws: &Workspace, j: &Journal, data: &Value, now: &str) -> Result<Step
         waiting_since: job.waiting_since.clone(),
         quiet: quiet.as_secs(),
         most: most.as_secs(),
+        memory_limit: crate::engine::wasm::MEMORY,
         now: now.into(),
     })
 }
@@ -2511,6 +2512,7 @@ mod tests {
             waiting_since: None,
             quiet: 60,
             most: 60,
+            memory_limit: crate::engine::wasm::MEMORY,
             now: String::new(),
         };
         let cancel = Arc::new(AtomicBool::new(false));

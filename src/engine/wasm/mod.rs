@@ -20,6 +20,11 @@ pub const WARM: &str = "warm: a WebAssembly action is always kept loaded: drop w
 /// says (`limits.memory`).
 pub const MEMORY: u64 = 512 << 20;
 
+/// `MEMORY`, for serde: a step written without `memory_limit`.
+pub fn memory_default() -> u64 {
+    MEMORY
+}
+
 /// itero's world and the WASI files it includes, as a component's build is
 /// given them: (path under `wit/`, text).
 pub const WIT: &[(&str, &str)] = &[

@@ -84,6 +84,7 @@ fn py_step(dir: &Path, body: &str, args: Value) -> StepRun {
         waiting_since: None,
         quiet: 600,
         most: 86_400,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: String::new(),
     }
 }

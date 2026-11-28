@@ -630,6 +630,17 @@ fn exit_why(exit: i32, stderr: &[u8]) -> String {
 }
 
 fn plain_why(exit: i32, all: &str) -> String {
+    with_tail(&format!("exit {exit}"), all)
+}
+
+/// Why a WebAssembly action trapped: what wasmtime says, then the end of
+/// its stderr (a panic's message), as `exit_why` tells an exit.
+pub fn trap_why(why: &str, stderr: &[u8]) -> String {
+    with_tail(why, String::from_utf8_lossy(stderr).trim())
+}
+
+/// `why`, then the last 500 characters of what the action said, if any.
+fn with_tail(why: &str, all: &str) -> String {
     let tail: String = all
         .chars()
         .rev()
@@ -639,9 +650,9 @@ fn plain_why(exit: i32, all: &str) -> String {
         .rev()
         .collect();
     if tail.is_empty() {
-        format!("exit {exit}")
+        why.to_string()
     } else {
-        format!("exit {exit}: {tail}")
+        format!("{why}: {tail}")
     }
 }
 
@@ -796,6 +807,9 @@ pub struct StepRun {
     pub quiet: u64,
     /// Seconds it may take at most, printing or not.
     pub most: u64,
+    /// Bytes a WebAssembly action's memory may reach (`limits.memory`).
+    #[serde(default = "super::wasm::memory_default")]
+    pub memory_limit: u64,
     /// The daemon's pass time, for the built-in actions.
     #[serde(default)]
     pub now: String,
@@ -853,6 +867,11 @@ pub fn run_step_telling(
     }
     if r.file == Path::new(BROWSER) {
         return crate::browser::step::run(r, told);
+    }
+    // a WebAssembly action runs in this worker, not as a process
+    if super::wasm::is_module(&r.file) {
+        let loaded = super::wasm::load(&r.root, &r.file).map_err(Failure::Error)?;
+        return super::wasm::run::step(&loaded, r, told);
     }
     if let Some(dir) = r.memory.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
