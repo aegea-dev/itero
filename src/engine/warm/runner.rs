@@ -190,15 +190,17 @@ impl Drop for Process {
 /// each step, in the copy's own process.
 pub enum Runner {
     Process(Process),
-    Module(Box<crate::engine::wasm::Loaded>),
+    /// A module, and whether loading it compiled it: then the copy ends
+    /// after its step, and the next maps the compiled file.
+    Module(Box<crate::engine::wasm::Loaded>, bool),
 }
 
 impl Runner {
     /// The runner for `step`'s action: a module's when its file is one.
     pub fn start(step: &StepRun) -> Result<Runner, String> {
         if crate::engine::wasm::is_module(&step.file) {
-            return crate::engine::wasm::load(&step.root, &step.file)
-                .map(|l| Runner::Module(Box::new(l)));
+            return crate::engine::wasm::load_telling(&step.root, &step.file)
+                .map(|(l, compiled)| Runner::Module(Box::new(l), compiled));
         }
         Process::start(step).map(Runner::Process)
     }
@@ -208,11 +210,11 @@ impl Runner {
         match self {
             Runner::Process(p) => p.request(step, told),
             // an instance a step: nothing is kept, so a step's end never
-            // leaves the copy unfit
-            Runner::Module(m) => End {
+            // leaves the copy unfit; but compiling did
+            Runner::Module(m, compiled) => End {
                 outcome: crate::engine::wasm::run::step(m, step, told),
-                keep: true,
-                why_not: None,
+                keep: !*compiled,
+                why_not: compiled.then(|| "compiled".into()),
             },
         }
     }
@@ -221,7 +223,7 @@ impl Runner {
     pub fn pid(&self) -> Option<u32> {
         match self {
             Runner::Process(p) => Some(p.pid()),
-            Runner::Module(_) => None,
+            Runner::Module(..) => None,
         }
     }
 }

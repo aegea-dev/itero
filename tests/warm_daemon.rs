@@ -384,9 +384,14 @@ fn a_webassembly_step_runs_in_a_copy_without_warm() {
         ws.ended("sor", i + 1);
     }
     assert_eq!(ws.outputs("sor"), vec![json!({ "ok": "çay" }); 3]);
+    // the copy that compiled the module ends after its step; the next maps
+    // what it compiled and is kept
     let started = ws.events("warm.started");
-    assert_eq!(started.len(), 1, "one copy, kept: {started:#?}");
-    assert_eq!(started[0]["action"], "#eylem");
+    assert_eq!(started.len(), 2, "{started:#?}");
+    assert!(started.iter().all(|e| e["action"] == "#eylem"));
+    let ended = ws.events("warm.ended");
+    assert_eq!(ended.len(), 1, "{ended:#?}");
+    assert_eq!(ended[0]["why"], "compiled");
 }
 
 #[test]

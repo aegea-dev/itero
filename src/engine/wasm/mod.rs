@@ -113,6 +113,13 @@ enum Compiled {
 /// `file` compiled, from `.itero/wasm/` when it was before, its imports
 /// given: what a copy runs, and what `ws check` refuses when it cannot.
 pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
+    load_telling(root, file).map(|(loaded, _)| loaded)
+}
+
+/// `load`, and whether this call compiled it: compiling leaves hundreds of
+/// MB in the process (a JavaScript or Python component's 540 MB on a Mac),
+/// so a warm copy that did ends after its step.
+pub fn load_telling(root: &Path, file: &Path) -> Result<(Loaded, bool), String> {
     let bytes = std::fs::read(file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
     let unreadable = |e: wasmtime::Error| {
         format!(
@@ -150,6 +157,7 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
         .and_then(|f| f.lock().map(|()| f))
         .map_err(|e| format!("cannot lock {}: {e}", lock_file.display()))?;
     let kept = std::fs::read_to_string(&sum_file).is_ok_and(|s| s.trim() == sum);
+    let mut fresh = false;
     let compiled = match kept.then(|| mapped(&cache)) {
         Some(Ok(c)) => c,
         // never compiled, changed, or refused: compiled now
@@ -168,6 +176,7 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
                 .map_err(|e| format!("cannot write {}: {e}", cache.display()))?;
             std::fs::write(&sum_file, &sum)
                 .map_err(|e| format!("cannot write {}: {e}", sum_file.display()))?;
+            fresh = true;
             mapped(&cache).map_err(unreadable)?
         }
     };
@@ -184,7 +193,10 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
             let mut l = wasmtime::Linker::<P1>::new(e);
             wasmtime_wasi::p1::add_to_linker_sync(&mut l, |s: &mut P1| &mut s.ctx)
                 .map_err(refused)?;
-            Ok(Loaded::Module(l.instantiate_pre(&m).map_err(refused)?))
+            Ok((
+                Loaded::Module(l.instantiate_pre(&m).map_err(refused)?),
+                fresh,
+            ))
         }
         Compiled::Component(c) => {
             let mut l = wasmtime::component::Linker::<P2>::new(e);
@@ -197,7 +209,10 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
                 })
                 .map_err(refused)?;
             let pre = l.instantiate_pre(&c).map_err(refused)?;
-            Ok(Loaded::Component(CommandPre::new(pre).map_err(refused)?))
+            Ok((
+                Loaded::Component(CommandPre::new(pre).map_err(refused)?),
+                fresh,
+            ))
         }
     }
 }
