@@ -14,9 +14,12 @@
 #   1 step given a secret (`$$BENCH_TOKEN`), and 1, 3 and 5 steps of a
 #   Python action run fresh (py1, py3, py5) and warm (warm1, warm3,
 #   warm5), where python3 is found, and of a Node action (node1, node3,
-#   node5, nodewarm1, nodewarm3, nodewarm5), where node is found; and 4
+#   node5, nodewarm1, nodewarm3, nodewarm5), where node is found; 4
 #   steps in 4 languages, Python, Node, Bun and sh, all fresh (mix) and
-#   with Python and Node warm (mixwarm), where all of them are found;
+#   with Python and Node warm (mixwarm), where all of them are found; and
+#   1, 3 and 5 steps of a WebAssembly action: Rust (wasm1, wasm3, wasm5,
+#   the tests' module), JavaScript (jswasm...) and Python (pywasm...)
+#   where BENCH_WASM has their modules;
 # - the webhook listener: BENCH_REQUESTS requests, 32 at once, refused
 #   (an unlisted path) and saved (a listed path no workflow takes).
 #
@@ -27,7 +30,9 @@
 #
 # ITERO: the itero to measure (default: target/release/itero).
 # BENCH_N (default 500), BENCH_K (events a way in, default 20),
-# BENCH_REQUESTS (default 2000); BENCH_KEEP=1 keeps the workspace. The
+# BENCH_REQUESTS (default 2000); BENCH_KEEP=1 keeps the workspace;
+# BENCH_WASM, a folder of modules that read stdin and print {"ok":true}:
+# ok.wasm (Rust; else the tests' eylem.wasm), ok-js.wasm, ok-py.wasm. The
 # results, as JSON lines, are added to target/bench/results.jsonl, with
 # the version, the system and the time.
 set -eu
@@ -141,6 +146,27 @@ console.log(JSON.stringify({ ok: true }));
 else
 	echo "bench.sh: python3, node and bun are not all here: the mixed workflows are not measured" >&2
 fi
+# WebAssembly actions, always kept loaded: the Rust one is the tests'
+# module (with no `what`, it prints {"ok":""}) unless BENCH_WASM has one
+wasm_dir=${BENCH_WASM:-}
+wasm() { # action, its module, the workflows' prefix
+	if [ ! -f "$2" ]; then
+		echo "bench.sh: no $2: the $3 workflows are not measured" >&2
+		return
+	fi
+	cp "$2" "$ws/actions/$1"
+	chmod +x "$ws/actions/$1"
+	languages="$languages ${3}1 ${3}3 ${3}5"
+	for k in 1 3 5; do
+		steps=$(i=0; s=''; while [ $i -lt $k ]; do s="$s${s:+, }\"#$1\""; i=$((i + 1)); done; echo "$s")
+		echo "{ \"on\": [{ \"event\": \"bench.sent\" }, { \"\$event.wf\": \"$3$k\" }], \"steps\": [$steps] }" >"$ws/workflows/$3$k.json"
+	done
+}
+rust=$root/tests/fixtures/wasm/eylem.wasm
+[ -n "$wasm_dir" ] && [ -f "$wasm_dir/ok.wasm" ] && rust=$wasm_dir/ok.wasm
+wasm wrs "$rust" wasm
+wasm wjs "${wasm_dir:-/nonexistent}/ok-js.wasm" jswasm
+wasm wpy "${wasm_dir:-/nonexistent}/ok-py.wasm" pywasm
 cat >"$ws/workflows/hook.json" <<'EOF'
 { "on": [{ "event": "itero.webhook.received" }, { "$event.path": "/hook" }], "steps": ["#a"] }
 EOF

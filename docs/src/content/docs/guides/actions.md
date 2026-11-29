@@ -362,6 +362,91 @@ before, each in a fresh process. The log says when a copy starts and ends
 in a row: Bun checks an order, Python prices it warm, Node writes a
 receipt line warm and a shell script keeps it.
 
+## WebAssembly actions
+
+An action may be a WebAssembly module instead of a script: a file in
+`actions/`, executable, with no extension like any action, whose first bytes
+are WebAssembly's (`\0asm`). itero runs it itself, with nothing to install on
+the machine: no interpreter, no runtime. The same file runs on macOS and
+Linux, on Intel and ARM.
+
+```sh
+cargo build --release --target wasm32-wasip1   # Rust: a wasip1 module
+cp target/wasm32-wasip1/release/slugify.wasm actions/slugify
+chmod +x actions/slugify
+```
+
+```sh
+GOOS=wasip1 GOARCH=wasm go build -o actions/slugify .   # Go
+chmod +x actions/slugify
+```
+
+JavaScript and Python build as components, with
+[ComponentizeJS](https://github.com/bytecodealliance/ComponentizeJS) and
+[componentize-py](https://github.com/bytecodealliance/componentize-py),
+against itero's world, the WIT in
+[`src/engine/wasm/wit`](https://github.com/aegea-dev/itero/tree/main/src/engine/wasm/wit).
+
+It is written as any step, and gets what any action gets: its args as
+environment variables and `{"args": ...}` on stdin, `ITERO_MEMORY` and
+`ITERO_WAITING_SINCE`. What it prints is its `$output`, its stderr its
+progress, and its exit says how it went: `0` done, `75` not yet, anything else
+an error.
+
+"Not yet" is exit `75` from a module (Rust's `std::process::exit(75)`, Go's
+`os.Exit(75)`). A component can only end done or an error, so it calls
+itero's `not-yet` instead, from the `itero:action/step` interface; what it
+printed is its `$output`, and nothing after the call runs:
+
+```python
+from wit_world.imports import step
+print('{"left": 3}')
+step.not_yet()
+```
+
+```js
+import { notYet } from 'itero:action/step@0.1.0';
+console.log(JSON.stringify({ left: 3 }));
+notYet();
+```
+
+A WebAssembly action is always kept loaded, in a copy of its own as
+[warm actions](#warm-actions) are, with a new instance for each step: nothing
+is kept from one step to the next, so `warm` is not needed, and on its step it
+is an error. Its first step compiles it into `.itero/wasm/`, once (about a
+second for a JavaScript or Python one), and the copy that compiled it then
+stops, since compiling leaves memory behind; the next maps what it compiled.
+A changed file is compiled again.
+
+What it can reach: its memory, and nothing else. `ITERO_MEMORY` names its
+file in `/memory/`, which it may read and write. It does not see the
+workspace's files (so not `.env` or `.itero/`), and it has no network: an
+action that fetches a page or reads a file stays a script. A crash ends its
+step only, as an error with why (a Rust panic's message, say); past its
+step's `quiet` or `most`, its copy is stopped and the step runs again, as any
+step's; past [`limits.memory`](/reference/itero-config/#limits) (512 MB, or
+its step's own `limits`), its step is an error:
+`over its memory limit (64MB)`.
+
+`itero ws check` loads each one a step uses and says what itero cannot run:
+a module that imports what itero does not give, one that is not a command,
+one that does not read.
+
+Measured on a Mac (10 CPUs) with `make bench`, runs a second of a workflow of
+one small action's steps, each reading its stdin and printing `{"ok":true}`:
+
+| steps | Python, fresh | Python, warm | Rust module | JavaScript component | Python component |
+|---|---|---|---|---|---|
+| 1 | 196 | 829 | 821 | 299 | 273 |
+| 3 | 74 | 402 | 418 | 403 | 342 |
+| 5 | 45 | 266 | 278 | 259 | 261 |
+
+A module runs at a warm step's speed, with nothing installed on the machine.
+A copy takes about 10 MB for this Rust module and 45 MB for the JavaScript
+and Python ones (a warm Python copy, 22 MB). The 1-step JavaScript and Python
+numbers include compiling the module once, about a second, which the first
+of the 500 runs waits for.
+
 ## When something it needs is missing
 
 itero finds what an action needs from the action itself, with no list to
