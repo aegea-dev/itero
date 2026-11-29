@@ -25,22 +25,7 @@ pub fn memory_default() -> u64 {
     MEMORY
 }
 
-/// itero's world and the WASI files it includes, as a component's build is
-/// given them: (path under `wit/`, text).
-pub const WIT: &[(&str, &str)] = &[
-    ("world.wit", include_str!("wit/world.wit")),
-    ("deps/cli.wit", include_str!("wit/deps/cli.wit")),
-    ("deps/clocks.wit", include_str!("wit/deps/clocks.wit")),
-    (
-        "deps/filesystem.wit",
-        include_str!("wit/deps/filesystem.wit"),
-    ),
-    ("deps/io.wit", include_str!("wit/deps/io.wit")),
-    ("deps/random.wit", include_str!("wit/deps/random.wit")),
-    ("deps/sockets.wit", include_str!("wit/deps/sockets.wit")),
-];
-
-/// The interface of itero's world a component calls.
+/// The interface of itero's world (`wit/world.wit`) a component calls.
 const STEP: &str = "itero:action/step@0.1.0";
 
 /// Whether `file` is WebAssembly: its first four bytes are `\0asm`.

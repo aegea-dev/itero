@@ -384,8 +384,10 @@ chmod +x actions/slugify
 JavaScript and Python build as components, with
 [ComponentizeJS](https://github.com/bytecodealliance/ComponentizeJS) and
 [componentize-py](https://github.com/bytecodealliance/componentize-py),
-against itero's world, the WIT in
-[`src/engine/wasm/wit`](https://github.com/aegea-dev/itero/tree/main/src/engine/wasm/wit).
+against itero's world,
+[`world.wit`](https://github.com/aegea-dev/itero/blob/main/src/engine/wasm/wit/world.wit)
+(a `wasi:cli` command that may call itero's `step`), with
+[WASI](https://github.com/WebAssembly/WASI) 0.2's WIT beside it in `deps/`.
 
 It is written as any step, and gets what any action gets: its args as
 environment variables and `{"args": ...}` on stdin, `ITERO_MEMORY` and
