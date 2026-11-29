@@ -53,6 +53,8 @@ pub struct Limits {
     pub most: std::time::Duration,
     /// How long the files of `load` results are kept.
     pub history: std::time::Duration,
+    /// Bytes a WebAssembly action's memory may reach.
+    pub memory: u64,
 }
 
 impl RawLimits {
@@ -73,6 +75,7 @@ impl RawLimits {
             quiet: duration("quiet", self.quiet, 10 * 60)?,
             most: duration("most", self.most, DAY)?,
             history: duration("history", self.history, 30 * DAY)?,
+            memory: size("memory", self.memory, crate::engine::wasm::MEMORY)?,
         })
     }
 }

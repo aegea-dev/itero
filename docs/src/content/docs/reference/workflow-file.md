@@ -65,7 +65,7 @@ is in its entry in
 | `repeat` | it runs in rounds, each with the one before's `$output`, `$steps` and `$count`: `true`, a number, `"$output.count"`, `"<= 2026-12-31"`, `"> 2026-12-31"` or a cron line ([Repeat](/guides/workflows/#repeat-rounds)); not side by side |
 | `unique` (with `for`), `changed`, `at_most`, and `per` | a window: the step runs only when it lets it through, by the runs of the workflow it let through before; otherwise it is skipped and the run goes on ([A window on a step](/guides/workflows/#a-window-on-a-step)); an action's step, not side by side, not with `repeat` |
 | `warm` | `true`: its action, a Python or Node one, runs in a copy itero keeps loaded between steps, each step running the file again with its own args ([Warm actions](/guides/actions/#warm-actions)); an action's step |
-| `limits` | `{ "quiet": "1h", "most": "3d" }`: how long it may print nothing, and how long it may run; what it does not give is the workspace's [`limits`](/reference/itero-config/#limits); an action's step |
+| `limits` | `{ "quiet": "1h", "most": "3d", "memory": "1GB" }`: how long it may print nothing, how long it may run, and the memory a [WebAssembly action](/guides/actions/#webassembly-actions) may take; what it does not give is the workspace's [`limits`](/reference/itero-config/#limits); an action's step |
 
 | A value | Is |
 |---|---|

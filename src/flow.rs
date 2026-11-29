@@ -323,7 +323,7 @@ pub enum Step {
         /// `"warm": true`: its action runs in a copy kept loaded between
         /// steps (engine/warm).
         warm: bool,
-        /// `limits`: its own quiet and most, else the workspace's.
+        /// `limits`: its own quiet, most and memory, else the workspace's.
         limits: StepLimits,
     },
     /// Actions and workflows that run side by side; the next step waits as
@@ -372,19 +372,21 @@ impl Member {
     }
 }
 
-/// A step's own `quiet` and `most`, in seconds: what it is not given is
-/// the workspace's.
+/// A step's own `quiet` and `most`, in seconds, and `memory`, in bytes:
+/// what it is not given is the workspace's.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StepLimits {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quiet: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub most: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<u64>,
 }
 
 impl StepLimits {
     pub fn is_none(&self) -> bool {
-        self.quiet.is_none() && self.most.is_none()
+        self.quiet.is_none() && self.most.is_none() && self.memory.is_none()
     }
 }
 
@@ -393,30 +395,33 @@ fn step_limits(v: &Value, ps: &mut Vec<Problem>) -> StepLimits {
     let Value::Object(m) = v else {
         ps.push(Problem::new(
             "",
-            r#"limits is an object: { "quiet": "1h", "most": "2d" }"#,
+            r#"limits is an object: { "quiet": "1h", "most": "2d", "memory": "1GB" }"#,
         ));
         return StepLimits::default();
     };
     let mut out = StepLimits::default();
     for (k, v) in m {
-        let slot = match k.as_str() {
-            "quiet" => &mut out.quiet,
-            "most" => &mut out.most,
-            other => {
-                ps.push(Problem::new(
-                    "",
-                    format!("limits: {other}: a step's limits are quiet and most"),
-                ));
-                continue;
-            }
-        };
         let text = match v {
             Value::String(t) => t.clone(),
             other => other.to_string(),
         };
-        match crate::workspace::duration(k, Some(text), 0) {
-            Ok(d) => *slot = Some(d.as_secs()),
-            Err(e) => ps.push(Problem::new("", format!("{e:#}"))),
+        let read =
+            match k.as_str() {
+                "quiet" => crate::workspace::duration(k, Some(text), 0)
+                    .map(|d| out.quiet = Some(d.as_secs())),
+                "most" => crate::workspace::duration(k, Some(text), 0)
+                    .map(|d| out.most = Some(d.as_secs())),
+                "memory" => crate::workspace::size(k, Some(text), 0).map(|b| out.memory = Some(b)),
+                other => {
+                    ps.push(Problem::new(
+                        "",
+                        format!("limits: {other}: a step's limits are quiet, most and memory"),
+                    ));
+                    continue;
+                }
+            };
+        if let Err(e) = read {
+            ps.push(Problem::new("", format!("{e:#}")));
         }
     }
     out

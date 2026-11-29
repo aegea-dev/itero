@@ -197,7 +197,7 @@ pub enum At {
         /// Its step says `"warm": true`.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         warm: bool,
-        /// Its step's own quiet and most.
+        /// Its step's own quiet, most and memory.
         #[serde(default, skip_serializing_if = "flow::StepLimits::is_none")]
         limits: flow::StepLimits,
     },
@@ -365,6 +365,9 @@ pub struct StepJob {
     pub quiet: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub most: Option<u64>,
+    /// Its step's own memory limit, in bytes; else the workspace's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<u64>,
 }
 
 /// A workflow used as a step, to start as a run of its own.
@@ -2058,6 +2061,7 @@ fn job(leaf: &mut At, path: &[usize]) -> Option<StepJob> {
         warm: *warm,
         quiet: limits.quiet,
         most: limits.most,
+        memory: limits.memory,
     })
 }
 

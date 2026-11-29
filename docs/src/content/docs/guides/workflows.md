@@ -275,7 +275,8 @@ Steps run in order. A step is:
   ([Repeat](#repeat-rounds)), `"warm": true` keeps its Python or Node
   action loaded between steps ([Warm actions](/guides/actions/#warm-actions)),
   `limits` gives it its own `quiet` and `most`
-  ([How long a step may take](/guides/actions/#what-it-says)). It has no
+  ([How long a step may take](/guides/actions/#what-it-says)), and `memory`
+  for a [WebAssembly action](/guides/actions/#webassembly-actions). It has no
   other keys.
 
 So branches are steps with conditions. `order-process` picks one of four,

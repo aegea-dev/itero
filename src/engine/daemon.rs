@@ -2209,7 +2209,7 @@ fn step_run(ws: &Workspace, j: &Journal, data: &Value, now: &str) -> Result<Step
         waiting_since: job.waiting_since.clone(),
         quiet: quiet.as_secs(),
         most: most.as_secs(),
-        memory_limit: crate::engine::wasm::MEMORY,
+        memory_limit: job.memory.unwrap_or(ws.limits.memory),
         now: now.into(),
     })
 }

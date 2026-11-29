@@ -250,11 +250,12 @@ fn meta_is_free_and_limits_have_defaults() {
     assert_eq!(l.quiet, std::time::Duration::from_secs(600));
     assert_eq!(l.most, std::time::Duration::from_secs(86_400));
     assert_eq!(l.history, std::time::Duration::from_secs(30 * 86_400));
+    assert_eq!(l.memory, 512 << 20);
     write(
         d.path(),
         "itero.config.json",
         r#"{ "description": "Ev: posta ve siparişler", "tags": ["ev", "küçük"], "metadata": { "sahibi": "ayşe" },
-             "limits": { "runs": 5, "space": "500MB", "keep": "2h", "log": "64KB", "quiet": "30m", "most": "6h", "history": "7d" } }"#,
+             "limits": { "runs": 5, "space": "500MB", "keep": "2h", "log": "64KB", "quiet": "30m", "most": "6h", "history": "7d", "memory": "1GB" } }"#,
     );
     let ws = workspace::find(d.path()).unwrap();
     assert_eq!(ws.meta["metadata"]["sahibi"], "ayşe");
@@ -270,6 +271,7 @@ fn meta_is_free_and_limits_have_defaults() {
         ws.limits.history,
         std::time::Duration::from_secs(7 * 86_400)
     );
+    assert_eq!(ws.limits.memory, 1 << 30);
 }
 
 #[test]
@@ -326,6 +328,11 @@ fn limit_mistakes_are_named() {
             r#"{"limits": {"most": "0s"}}"#,
             "limits.most",
             r#"at least 1s, not "0s""#,
+        ),
+        (
+            r#"{"limits": {"memory": "çok"}}"#,
+            "limits.memory",
+            r#"a size like 10MB or 1GB, not "çok""#,
         ),
         (
             r#"{"id": "01a0"}"#,
