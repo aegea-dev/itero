@@ -260,3 +260,17 @@ fn a_fresh_worker_runs_a_module_in_itself() {
     let r = itero::engine::worker::run_step(&step(d.path(), &f, json!({ "what": "çay" })));
     assert_eq!(r, Ok(Outcome::Done(json!({ "ok": "çay" }))));
 }
+
+#[test]
+fn copies_loading_one_module_at_once_all_load_it() {
+    // a cold cache, as when a daemon starts its first copies together
+    let d = tempfile::tempdir().unwrap();
+    let f = action(d.path(), "eylem", &fixture("eylem.wasm"));
+    let errors: Vec<String> = std::thread::scope(|s| {
+        let hs: Vec<_> = (0..8)
+            .map(|_| s.spawn(|| wasm::load(d.path(), &f).err()))
+            .collect();
+        hs.into_iter().filter_map(|h| h.join().unwrap()).collect()
+    });
+    assert!(errors.is_empty(), "{errors:#?}");
+}

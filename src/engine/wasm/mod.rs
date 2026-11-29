@@ -143,6 +143,12 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
             Compiled::Module(unsafe { Module::deserialize_file(e, path)? })
         })
     };
+    // one copy compiles while the others wait, then map what it wrote: a
+    // daemon starts its first copies of an action together
+    let lock_file = dir.join(format!("{name}.lock"));
+    let lock = std::fs::File::create(&lock_file)
+        .and_then(|f| f.lock().map(|()| f))
+        .map_err(|e| format!("cannot lock {}: {e}", lock_file.display()))?;
     let kept = std::fs::read_to_string(&sum_file).is_ok_and(|s| s.trim() == sum);
     let compiled = match kept.then(|| mapped(&cache)) {
         Some(Ok(c)) => c,
@@ -154,9 +160,9 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
                 e.precompile_module(&bytes)
             }
             .map_err(unreadable)?;
-            // through a temporary file and a rename: a copy mapping the
-            // old one keeps it whole
-            let tmp = dir.join(format!("{name}.cwasm.new"));
+            // through a temporary file of its own and a rename: a copy
+            // mapping the old one keeps it whole
+            let tmp = dir.join(format!("{name}.cwasm.{}", std::process::id()));
             std::fs::write(&tmp, code)
                 .and_then(|()| std::fs::rename(&tmp, &cache))
                 .map_err(|e| format!("cannot write {}: {e}", cache.display()))?;
@@ -165,6 +171,7 @@ pub fn load(root: &Path, file: &Path) -> Result<Loaded, String> {
             mapped(&cache).map_err(unreadable)?
         }
     };
+    drop(lock);
     let refused = |e: wasmtime::Error| format!("itero cannot run it: {}", e.root_cause());
     match compiled {
         Compiled::Module(m) => {
