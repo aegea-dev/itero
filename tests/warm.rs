@@ -524,3 +524,50 @@ fn a_warm_es_module_that_awaits_at_its_top_runs_again_each_step() {
         assert_eq!(e.outcome, Ok(Outcome::Done(json!({ "ok": what }))));
     }
 }
+
+#[test]
+fn a_warm_copy_runs_a_module_in_itself_step_after_step() {
+    let d = tempfile::tempdir().unwrap();
+    let f = d.path().join("actions/eylem");
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wasm/eylem.wasm"),
+        &f,
+    )
+    .unwrap();
+    let mut s = StepRun {
+        file: f.clone(),
+        root: d.path().to_path_buf(),
+        workflow: "sipariş".into(),
+        env: [("what".to_string(), "çay".to_string())].into(),
+        input: json!({ "args": { "what": "çay" } })
+            .as_object()
+            .unwrap()
+            .clone(),
+        memory: d.path().join(".itero/memory/sipariş"),
+        waiting_since: None,
+        quiet: 600,
+        most: 86_400,
+        memory_limit: itero::engine::wasm::MEMORY,
+        now: String::new(),
+    };
+    let mut r = Runner::start(&s).unwrap();
+    assert_eq!(r.pid(), None, "no process under the copy");
+    let e = r.request(&s, &|_| ());
+    assert_eq!(e.outcome, Ok(Outcome::Done(json!({ "ok": "çay" }))));
+    assert!(e.keep);
+    // a trap ends the step, not the copy: the next instance is a new one
+    s.env.insert("what".into(), "panic".into());
+    let e = r.request(&s, &|_| ());
+    assert!(
+        matches!(&e.outcome, Err(Failure::Error(w)) if w.contains("ölçü taştı")),
+        "{:?}",
+        e.outcome
+    );
+    assert!(e.keep);
+    s.env.insert("what".into(), "çay".into());
+    assert_eq!(
+        r.request(&s, &|_| ()).outcome,
+        Ok(Outcome::Done(json!({ "ok": "çay" })))
+    );
+}

@@ -220,12 +220,22 @@ pub fn check(ws: &Workspace) -> Result<Report, Fault> {
                             }
                         }
                     };
+                    // a WebAssembly action is loaded as its copy loads it:
+                    // what the copy would refuse is told here, at each step
+                    if let Some(f) = file.as_ref().filter(|f| crate::engine::wasm::is_module(f))
+                        && let Err(why) = crate::engine::wasm::load(&ws.root, f)
+                    {
+                        errors.push(Problem::new(at.clone(), why));
+                    }
                     // a warm step runs a Python or Node action's file
                     if warm {
                         let why = match &file {
                             _ if built_in => Some(format!(
                                 "warm: only Python and Node actions can be warm: #{a} is built in"
                             )),
+                            Some(f) if crate::engine::wasm::is_module(f) => {
+                                Some(crate::engine::wasm::WARM.into())
+                            }
                             Some(f) => {
                                 let first =
                                     crate::engine::worker::first_line(f).unwrap_or_default();

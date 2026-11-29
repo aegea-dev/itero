@@ -1121,13 +1121,17 @@ fn work(
         // stopped during counts too
         let mut saved = false;
         for r in waiting {
-            // a warm step takes an idle copy of its action's file, or room
-            // for a new one; with all its copies busy it waits, taking no
-            // slot. Its step is made first, for its file.
-            let early = (r.event.data["job"]["warm"].as_bool() == Some(true))
-                .then(|| step_run(ws, j, &r.event.data, &clock.stamp()));
+            // a warm step, or a WebAssembly action's, takes an idle copy of
+            // its action's file, or room for a new one; with all its copies
+            // busy it waits, taking no slot. Its step is made first, for its
+            // file.
+            let step = step_run(ws, j, &r.event.data, &clock.stamp());
+            let warm = matches!(&step, Ok(s)
+                if r.event.data["job"]["warm"].as_bool() == Some(true)
+                    || super::wasm::is_module(&s.file));
             let mut got = None;
-            if let Some(Ok(s)) = &early
+            if warm
+                && let Ok(s) = &step
                 && let Ok(id) = super::warm::identity(&s.file)
             {
                 let (take, old) = w
@@ -1224,7 +1228,7 @@ fn work(
             if let Some(Got::Idle(copy)) = got {
                 j.start_job(r.seq)?;
                 super::die_at("job-started");
-                let Some(Ok(step)) = early else {
+                let Ok(step) = step else {
                     unreachable!("an idle copy is taken for a step made")
                 };
                 w.start_warm(&ws.root, r, runs + 1, step, lock, Warm::Idle(copy));
@@ -1245,8 +1249,8 @@ fn work(
             };
             j.start_job(r.seq)?;
             super::die_at("job-started");
-            match (got, early) {
-                (Some(Got::New(id, _)), Some(Ok(step))) => {
+            match (got, step) {
+                (Some(Got::New(id, _)), Ok(step)) => {
                     w.start_warm(
                         &ws.root,
                         r,
@@ -1256,11 +1260,7 @@ fn work(
                         Warm::New { share, pipes, id },
                     );
                 }
-                (_, early) => {
-                    let step =
-                        early.unwrap_or_else(|| step_run(ws, j, &r.event.data, &clock.stamp()));
-                    w.start(&ws.root, r, runs + 1, step, (share, lock, pipes));
-                }
+                (_, step) => w.start(&ws.root, r, runs + 1, step, (share, lock, pipes)),
             }
         }
         // a job left out took a place among those taken: the next ones are
@@ -2138,13 +2138,17 @@ fn step_run(ws: &Workspace, j: &Journal, data: &Value, now: &str) -> Result<Step
         }
         Err(e) => return Err(format!("#{}: {e:#}", job.action)),
     };
-    // a warm step runs a Python or Node action's file; said before anything runs
+    // a warm step runs a Python or Node action's file (a WebAssembly one is
+    // always kept loaded); said before anything runs
     if job.warm {
         if !file.is_absolute() {
             return Err(format!(
                 "warm: only Python and Node actions can be warm: #{} is built in",
                 job.action
             ));
+        }
+        if super::wasm::is_module(&file) {
+            return Err(super::wasm::WARM.into());
         }
         let first = worker::first_line(&file).unwrap_or_default();
         super::warm::runtime(&first)?;

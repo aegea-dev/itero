@@ -1664,7 +1664,9 @@ fn warm_worker() -> Result<()> {
         }
         let r = runner.as_mut().expect("started above");
         let mut end = with_progress(|printed| r.request(&step, printed));
-        if end.keep && crate::engine::warm::others_in_group(&[std::process::id(), r.pid()]) {
+        let mut ours = vec![std::process::id()];
+        ours.extend(r.pid());
+        if end.keep && crate::engine::warm::others_in_group(&ours) {
             end.keep = false;
             end.why_not = Some("a process still runs".into());
         }

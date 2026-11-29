@@ -1,6 +1,7 @@
 //! A warm copy's worker side: itero's runner (runner.py for Python,
 //! runner.mjs for Node), started
-//! once in the action's Python, and one request at a time given to it. A
+//! once in the action's Python, and one request at a time given to it; or a
+//! WebAssembly module, run in the worker itself (engine/wasm). A
 //! request ends as a fresh process's run would (`worker::outcome_of`).
 use super::super::worker::{self, Failure, Outcome, StepRun};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -11,7 +12,7 @@ const RUNNER: &str = include_str!("runner.py");
 const NODE_RUNNER: &str = include_str!("runner.mjs");
 
 /// The runner of one action's file, kept between requests.
-pub struct Runner {
+pub struct Process {
     child: Child,
     channel: BufReader<UnixStream>,
     out: Option<ChildStdout>,
@@ -27,10 +28,10 @@ pub struct End {
     pub why_not: Option<String>,
 }
 
-impl Runner {
+impl Process {
     /// Starts the runner for `step`'s action, in the workspace, with the
     /// worker's environment: a request brings the step's own.
-    pub fn start(step: &StepRun) -> Result<Runner, String> {
+    pub fn start(step: &StepRun) -> Result<Process, String> {
         let first = worker::first_line(&step.file).unwrap_or_default();
         let runtime = super::runtime(&first)?;
         let program = super::interpreter(&runtime, &step.file, &step.root)?;
@@ -66,7 +67,7 @@ impl Runner {
             .spawn()
             .map_err(|e| format!("warm: cannot start {}: {e}", program.display()))?;
         drop(theirs);
-        Ok(Runner {
+        Ok(Process {
             out: child.stdout.take(),
             err: child.stderr.take(),
             child,
@@ -177,10 +178,51 @@ impl Runner {
     }
 }
 
-impl Drop for Runner {
+impl Drop for Process {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// What a warm copy runs its steps in: an interpreter's process, kept
+/// between steps, or a WebAssembly module, loaded once, a new instance for
+/// each step, in the copy's own process.
+pub enum Runner {
+    Process(Process),
+    Module(Box<crate::engine::wasm::Loaded>),
+}
+
+impl Runner {
+    /// The runner for `step`'s action: a module's when its file is one.
+    pub fn start(step: &StepRun) -> Result<Runner, String> {
+        if crate::engine::wasm::is_module(&step.file) {
+            return crate::engine::wasm::load(&step.root, &step.file)
+                .map(|l| Runner::Module(Box::new(l)));
+        }
+        Process::start(step).map(Runner::Process)
+    }
+
+    /// Runs one request, as `Process::request` tells its end.
+    pub fn request(&mut self, step: &StepRun, told: &(dyn Fn(Option<&str>) + Sync)) -> End {
+        match self {
+            Runner::Process(p) => p.request(step, told),
+            // an instance a step: nothing is kept, so a step's end never
+            // leaves the copy unfit
+            Runner::Module(m) => End {
+                outcome: crate::engine::wasm::run::step(m, step, told),
+                keep: true,
+                why_not: None,
+            },
+        }
+    }
+
+    /// The runner's own process: none for a module.
+    pub fn pid(&self) -> Option<u32> {
+        match self {
+            Runner::Process(p) => Some(p.pid()),
+            Runner::Module(_) => None,
+        }
     }
 }
 

@@ -381,3 +381,57 @@ fn ws_check_says_an_actions_entry_limits_are_gone_beside_another_problem() {
     );
     assert!(text.contains("2 errors"), "{text}");
 }
+
+/// `bytes` written at `rel`, executable: an action.
+fn executable(d: &Path, rel: &str, bytes: &[u8]) {
+    use std::os::unix::fs::PermissionsExt;
+    let p = d.join(rel);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(&p, bytes).unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn ws_check_loads_each_module_and_says_every_one_it_cannot_run() {
+    let d = tempfile::tempdir().unwrap();
+    file(
+        d.path(),
+        "itero.config.json",
+        r#"{ "name": "kip", "description": "modules" }"#,
+    );
+    let good =
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wasm/eylem.wasm"))
+            .unwrap();
+    executable(d.path(), "actions/eylem", &good);
+    executable(
+        d.path(),
+        "actions/ağ",
+        &wat::parse_str(
+            r#"(module (import "wasi:http/outgoing-handler" "handle" (func)) (func (export "_start")))"#,
+        )
+        .unwrap(),
+    );
+    executable(
+        d.path(),
+        "actions/kitaplık",
+        &wat::parse_str(r#"(module (func (export "topla")))"#).unwrap(),
+    );
+    file(
+        d.path(),
+        "workflows/kip.json",
+        r##"{ "on": [{ "event": "a.b" }], "steps": ["#eylem", "#ağ", "#kitaplık", { "#eylem": { "warm": true } }] }"##,
+    );
+    let o = ws_check(d.path(), false);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(o.status.code(), Some(1), "{err}");
+    for line in [
+        "unknown import: `wasi:http/outgoing-handler::handle` has not been defined",
+        "a module itero runs is a command, with a _start; this one has none",
+        "warm: a WebAssembly action is always kept loaded: drop warm",
+        "3 errors",
+    ] {
+        assert!(err.contains(line), "{line}\n{err}");
+    }
+    // the good one is not told
+    assert_eq!(err.matches("itero cannot run it").count(), 2, "{err}");
+}
