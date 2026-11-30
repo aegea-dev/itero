@@ -14,6 +14,7 @@ itero ws add
 itero ws remove [<name>]
 itero ws list [--json]
 itero ws info [--json]
+itero ws build [<name>]       # builds WebAssembly actions from src/
 itero ws check                # reads your files
 itero ws which <name>         # where a name is
 itero ws emit <type>          # sends an event to this workspace
@@ -24,7 +25,7 @@ itero ws cn list
 itero ws ev list | cancel     # events not yet handled
 ```
 
-Each page: [`check`](/commands/check/), [`which`](/commands/which/),
+Each page: [`build`](/commands/build/), [`check`](/commands/check/), [`which`](/commands/which/),
 [`emit`](/commands/emit/), [`secret`](/commands/secret/#one-workspaces-secret),
 [`wf`](/commands/workflow/), [`ac`](/commands/action/),
 [`cn`](/commands/connector/).

@@ -71,8 +71,8 @@ These go to the server: `ws info`, `ws check`, `ws which`, `ws emit`
 `ws ac list`, `ws ac errors`, `ws cn list`, `ws ev list` and `ws ev
 cancel`; and, about the server itself, `ws list` (its list) and `info`
 (its daemon). The commands about this machine (`daemon`, `service`, `ws
-add`, `ws remove`, `secret`, `emit` to every workspace, `ai`, `browser`,
-`watch`, `webhook`) work here only: given `--context`, they say so; the
+add`, `ws remove`, `ws build`, `secret`, `emit` to every workspace,
+`ai`, `browser`, `watch`, `webhook`) work here only: given `--context`, they say so; the
 context in use does not change them.
 
 ## Another itero on the server
