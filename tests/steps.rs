@@ -934,6 +934,7 @@ fn a_run_written_before_output_is_read_and_goes_on() {
             warm: false,
             quiet: None,
             most: None,
+            memory: None,
         },
         "exit 1",
     );
@@ -1524,6 +1525,7 @@ fn a_group_is_read_from_a_run_written_before_groups_said_how_to_wait() {
         warm: false,
         quiet: None,
         most: None,
+        memory: None,
     };
     let a = r.done(&seker, json!({"tatlı": 1}));
     assert!(goes_on(&a));
@@ -1917,11 +1919,15 @@ fn a_warm_step_s_job_says_so_and_an_ordinary_job_is_as_before() {
 fn a_step_s_own_limits_reach_its_job_and_an_ordinary_job_is_as_before() {
     let mut r = Run::new(&[(
         "a",
-        json!({"steps": [{"#eğit": {"limits": {"quiet": "1h"}}}, "#üzüm"]}),
+        json!({"steps": [{"#eğit": {"limits": {"quiet": "1h", "memory": "64MB"}}}, "#üzüm"]}),
     )]);
     let a = r.start(json!({}));
     assert_eq!((a.jobs[0].quiet, a.jobs[0].most), (Some(3600), None));
+    assert_eq!(a.jobs[0].memory, Some(64 << 20));
     let a = r.done(&a.jobs[0], json!(""));
     let v = serde_json::to_value(&a.jobs[0]).unwrap();
-    assert!(v.get("quiet").is_none() && v.get("most").is_none(), "{v}");
+    assert!(
+        v.get("quiet").is_none() && v.get("most").is_none() && v.get("memory").is_none(),
+        "{v}"
+    );
 }

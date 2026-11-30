@@ -176,6 +176,12 @@
           "type": "string",
           "pattern": "^ *[0-9]+ *(ns|nsec|us|usec|ms|msec|s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|week|weeks|M|month|months|y|year|years)( *[0-9]+ *(ns|nsec|us|usec|ms|msec|s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days|w|week|weeks|M|month|months|y|year|years))* *$",
           "default": "30d"
+        },
+        "memory": {
+          "description": "The memory a WebAssembly action may take: a size.",
+          "type": "string",
+          "pattern": "^[0-9]+ ?(KB|MB|GB)$",
+          "default": "512MB"
         }
       },
       "additionalProperties": false

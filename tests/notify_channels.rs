@@ -25,6 +25,7 @@ fn step(root: &std::path::Path, channels: &Value, args: &[(&str, &str)]) -> Step
         waiting_since: None,
         quiet: 10,
         most: 10,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: String::new(),
     }
 }

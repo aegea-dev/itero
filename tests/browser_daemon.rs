@@ -100,6 +100,7 @@ fn a_run_s_steps_share_its_tab_which_closes_when_the_run_ends() {
         waiting_since: None,
         quiet: 60,
         most: 60,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: NOW.into(),
     };
     itero::engine::worker::run_step(&forget).unwrap();

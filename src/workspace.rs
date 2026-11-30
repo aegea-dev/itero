@@ -53,6 +53,8 @@ pub struct Limits {
     pub most: std::time::Duration,
     /// How long the files of `load` results are kept.
     pub history: std::time::Duration,
+    /// Bytes a WebAssembly action's memory may reach.
+    pub memory: u64,
 }
 
 impl RawLimits {
@@ -73,6 +75,7 @@ impl RawLimits {
             quiet: duration("quiet", self.quiet, 10 * 60)?,
             most: duration("most", self.most, DAY)?,
             history: duration("history", self.history, 30 * DAY)?,
+            memory: size("memory", self.memory, crate::engine::wasm::MEMORY)?,
         })
     }
 }
@@ -101,7 +104,7 @@ impl Limits {
 }
 
 /// A size as `limits` writes it: in the largest unit it is whole in.
-fn size_text(bytes: u64) -> String {
+pub(crate) fn size_text(bytes: u64) -> String {
     for (shift, unit) in [(30, "GB"), (20, "MB"), (10, "KB")] {
         if bytes.is_multiple_of(1 << shift) {
             return format!("{}{unit}", bytes >> shift);

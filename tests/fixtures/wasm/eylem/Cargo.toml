@@ -1,0 +1,16 @@
+# A WebAssembly action for itero's tests, built into ../eylem.wasm and
+# committed (CI has no WebAssembly toolchain):
+#   cargo build --release --target wasm32-wasip1 && cp target/wasm32-wasip1/release/eylem.wasm ..
+[package]
+name = "eylem"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# its own workspace, not itero's
+[workspace]

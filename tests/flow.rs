@@ -1359,7 +1359,7 @@ fn a_step_may_say_warm_and_nothing_but_true_or_false() {
 fn a_step_may_give_its_own_limits_and_every_wrong_one_is_told() {
     let f = flow::parse(
         r##"{ "steps": [
-              { "#eğit": { "limits": { "quiet": "1h", "most": "3d" } } },
+              { "#eğit": { "limits": { "quiet": "1h", "most": "3d", "memory": "64MB" } } },
               { "#ılık": { "limits": { "quiet": "30m" } } },
               "#üzüm",
               { "all": [{ "#çay": { "limits": { "most": "2h" } } }, "#kahve"] }
@@ -1374,7 +1374,9 @@ fn a_step_may_give_its_own_limits_and_every_wrong_one_is_told() {
         (limits(0).quiet, limits(0).most),
         (Some(3600), Some(3 * 86_400))
     );
+    assert_eq!(limits(0).memory, Some(64 << 20));
     assert_eq!((limits(1).quiet, limits(1).most), (Some(1800), None));
+    assert_eq!(limits(1).memory, None);
     assert!(limits(2).is_none());
     let Step::Side(g) = &f.steps[3] else { panic!() };
     assert_eq!(g.members[0].limits.most, Some(7200));
@@ -1383,13 +1385,15 @@ fn a_step_may_give_its_own_limits_and_every_wrong_one_is_told() {
               { "#b": { "limits": { "most": "0s" } } },
               { "#c": { "limits": { "renk": 1 } } },
               { "#d": { "limits": 3 } },
+              { "#e": { "limits": { "memory": "çok" } } },
               { "kahve": { "limits": { "quiet": "1h" } } }
             ] }"##);
     for says in [
         r#"limits: quiet: a duration is like 30m, 2h or 1d, not "uzun""#,
         "limits: most is at least 1s",
-        "limits: renk: a step's limits are quiet and most",
-        r#"limits is an object: { "quiet": "1h", "most": "2d" }"#,
+        "limits: renk: a step's limits are quiet, most and memory",
+        r#"limits is an object: { "quiet": "1h", "most": "2d", "memory": "1GB" }"#,
+        r#"limits: memory: a size is like 10MB or 1GB, not "çok""#,
         "limits: a workflow used as a step has the limits of its own steps",
     ] {
         assert!(e.contains(says), "{says}: {e}");

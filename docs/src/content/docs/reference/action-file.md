@@ -4,7 +4,9 @@ description: What an action file gets, and what it gives back.
 ---
 
 `actions/<name>` or `actions/<name>@<version>`: an executable file, no
-extension, in any language its first line names.
+extension, in any language its first line names, or a WebAssembly module
+(its first bytes `\0asm`), which itero runs itself, reaching only its memory
+([WebAssembly actions](/guides/actions/#webassembly-actions)).
 
 | It gets | |
 |---|---|

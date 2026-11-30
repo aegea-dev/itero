@@ -34,6 +34,7 @@ fn a_workspace_on_the_machines_list_says_its_daemon_is_the_machines() {
         waiting_since: None,
         quiet: 10,
         most: 10,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: "2026-11-26T10:00:00Z".into(),
     });
     match out {

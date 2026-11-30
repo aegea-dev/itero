@@ -96,13 +96,14 @@ anything.
 | `quiet` | string, a duration | how long a step may print nothing; past it, it is stopped and runs again | `"10m"` |
 | `most` | string, a duration | how long a step may run, printing or not | `"1d"` |
 | `history` | string, a duration | how long the files of `load`'s results are kept ([Measuring the machine and itero](/guides/maintenance/#measuring-the-machine-and-itero)) | `"30d"` |
+| `memory` | string, a size | the memory a [WebAssembly action](/guides/actions/#webassembly-actions) may take; past it, its step is an error | `"512MB"` |
 
 A size is a whole number and `KB`, `MB` or `GB` (`"500MB"`, 1024 to a
 step); a duration, a number and a unit (`s`, `m`, `h`, `d`, `w` among
 them), or several (`"30m"`, `"1h 30m"`), at least a second.
 
 What happens at each: [The daemon's own workflows](/guides/maintenance/#limits).
-A step may set its own `quiet` and `most`, in its workflow ([a step's keys](/reference/workflow-file/)).
+A step may set its own `quiet`, `most` and `memory`, in its workflow ([a step's keys](/reference/workflow-file/)).
 
 ## `workflow`, `action`, `connector`
 

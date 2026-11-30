@@ -23,6 +23,7 @@ fn load(dir: &Path, args: Value) -> Result<Outcome, Failure> {
         waiting_since: None,
         quiet: 10,
         most: 10,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: "2026-11-26T10:00:00Z".into(),
     })
 }
@@ -181,6 +182,7 @@ fn record_load_wants_a_load_result() {
             waiting_since: None,
             quiet: 10,
             most: 10,
+            memory_limit: itero::engine::wasm::MEMORY,
             now: "2026-11-26T10:00:00Z".into(),
         });
         match out {

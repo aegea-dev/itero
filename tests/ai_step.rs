@@ -22,6 +22,7 @@ fn step(root: &Path, sock: &Path, env: &[(&str, &str)]) -> StepRun {
         waiting_since: None,
         quiet: 30,
         most: 60,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: String::new(),
     }
 }

@@ -51,6 +51,22 @@ impl Ws {
         self.action(name, "#!/usr/bin/env python3", body);
     }
 
+    /// The WebAssembly action `fixture` (tests/fixtures/wasm/) as `name`,
+    /// executable.
+    fn wasm(&self, name: &str, fixture: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        let f = self.path(&format!("actions/{name}"));
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/wasm")
+                .join(fixture),
+            &f,
+        )
+        .unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
     /// A workflow on `event` with these steps.
     fn flow(&self, name: &str, event: &str, steps: Value) {
         self.write(
@@ -349,6 +365,150 @@ fn a_warm_step_of_a_non_python_action_fails_with_why() {
             .as_str()
             .unwrap()
             .contains("warm: only Python and Node actions can be warm: its first line runs sh"),
+        "{failed:#?}"
+    );
+}
+
+#[test]
+fn a_webassembly_step_runs_in_a_copy_without_warm() {
+    let mut ws = Ws::new(json!({}));
+    ws.wasm("eylem", "eylem.wasm");
+    ws.flow(
+        "sor",
+        "çay.istendi",
+        json!([{ "#eylem": { "args": { "what": "çay" } } }]),
+    );
+    ws.start(&[]);
+    for i in 0..3 {
+        ws.emit("çay.istendi", json!({ "sıra": i }));
+        ws.ended("sor", i + 1);
+    }
+    assert_eq!(ws.outputs("sor"), vec![json!({ "ok": "çay" }); 3]);
+    // the copy that compiled the module ends after its step; the next maps
+    // what it compiled and is kept
+    let started = ws.events("warm.started");
+    assert_eq!(started.len(), 2, "{started:#?}");
+    assert!(started.iter().all(|e| e["action"] == "#eylem"));
+    let ended = ws.events("warm.ended");
+    assert_eq!(ended.len(), 1, "{ended:#?}");
+    assert_eq!(ended[0]["why"], "compiled");
+}
+
+#[test]
+fn a_webassembly_step_that_traps_or_spins_ends_only_its_own_run() {
+    let mut ws = Ws::new(json!({}));
+    ws.wasm("eylem", "eylem.wasm");
+    ws.flow(
+        "bozuk",
+        "a.b",
+        json!([{ "#eylem": { "args": { "what": "panic" } } }]),
+    );
+    ws.flow(
+        "sonsuz",
+        "a.b",
+        json!([{ "#eylem": { "args": { "what": "spin" }, "limits": { "most": "1s" } } }]),
+    );
+    ws.flow(
+        "iyi",
+        "a.b",
+        json!([{ "#eylem": { "args": { "what": "çay" } } }]),
+    );
+    ws.start(&[]);
+    ws.emit("a.b", json!({}));
+    assert_eq!(ws.ended("iyi", 1)[0]["status"], "done");
+    assert_eq!(ws.ended("bozuk", 1)[0]["status"], "error");
+    assert_eq!(ws.ended("sonsuz", 1)[0]["status"], "error");
+    let why = |wf: &str| -> String {
+        ws.events("step.failed")
+            .iter()
+            .find(|e| e["workflow"] == wf)
+            .map(|e| e["why"].as_str().unwrap_or_default().to_string())
+            .unwrap_or_default()
+    };
+    assert!(why("bozuk").contains("ölçü taştı"), "{}", why("bozuk"));
+    assert!(why("sonsuz").contains("lost 3 times"), "{}", why("sonsuz"));
+    // the good run's copy went on: a later run is done too
+    ws.emit("a.b", json!({}));
+    assert_eq!(ws.ended("iyi", 2)[1]["status"], "done");
+}
+
+#[test]
+fn a_webassembly_steps_memory_is_its_steps_limit_or_the_workspaces() {
+    let mut ws = Ws::new(json!({ "limits": { "memory": "64MB" } }));
+    ws.wasm("eylem", "eylem.wasm");
+    ws.flow(
+        "çalışma",
+        "a.b",
+        json!([{ "#eylem": { "args": { "what": "hog" } } }]),
+    );
+    ws.flow(
+        "adım",
+        "a.b",
+        json!([{ "#eylem": { "args": { "what": "hog" }, "limits": { "memory": "32MB" } } }]),
+    );
+    ws.start(&[]);
+    ws.emit("a.b", json!({}));
+    ws.ended("çalışma", 1);
+    ws.ended("adım", 1);
+    let failed = ws.events("step.failed");
+    let why = |wf: &str| -> String {
+        failed
+            .iter()
+            .find(|e| e["workflow"] == wf)
+            .map(|e| e["why"].as_str().unwrap_or_default().to_string())
+            .unwrap_or_default()
+    };
+    assert!(
+        why("çalışma").starts_with("over its memory limit (64MB)"),
+        "{failed:#?}"
+    );
+    assert!(
+        why("adım").starts_with("over its memory limit (32MB)"),
+        "{failed:#?}"
+    );
+}
+
+#[test]
+fn warm_on_a_webassembly_step_fails_it_with_why() {
+    let mut ws = Ws::new(json!({}));
+    ws.wasm("eylem", "eylem.wasm");
+    ws.flow("ılık", "a.b", json!([{ "#eylem": { "warm": true } }]));
+    ws.start(&[]);
+    ws.emit("a.b", json!({}));
+    assert_eq!(ws.ended("ılık", 1)[0]["status"], "error");
+    let failed = ws.events("step.failed");
+    assert!(
+        failed[0]["why"]
+            .as_str()
+            .unwrap()
+            .contains("warm: a WebAssembly action is always kept loaded: drop warm"),
+        "{failed:#?}"
+    );
+}
+
+#[test]
+fn a_module_itero_cannot_run_fails_its_step_as_ws_check_says() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut ws = Ws::new(json!({}));
+    let f = ws.path("actions/ağ");
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(
+        &f,
+        wat::parse_str(
+            r#"(module (import "wasi:http/outgoing-handler" "handle" (func)) (func (export "_start")))"#,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    ws.flow("ağ", "a.b", json!(["#ağ"]));
+    ws.start(&[]);
+    ws.emit("a.b", json!({}));
+    assert_eq!(ws.ended("ağ", 1)[0]["status"], "error");
+    let failed = ws.events("step.failed");
+    let why = failed[0]["why"].as_str().unwrap();
+    assert!(
+        why.contains("itero cannot run it") && why.contains("wasi:http"),
         "{failed:#?}"
     );
 }

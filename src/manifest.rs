@@ -170,6 +170,9 @@ pub struct RawLimits {
     /// How long the files of `load` results are kept: a duration.
     #[schemars(regex(pattern = DURATION), extend("default" = "30d"))]
     pub history: Option<String>,
+    /// The memory a WebAssembly action may take: a size.
+    #[schemars(regex(pattern = SIZE), extend("default" = "512MB"))]
+    pub memory: Option<String>,
 }
 
 /// The schema of itero.config.json, as published.
@@ -479,13 +482,17 @@ fn expected(kind: &TypeKind) -> &'static str {
 }
 
 /// The form a text of this place has.
+/// The keys of `limits` whose values are sizes; the others, but counts,
+/// are durations.
+const SIZES: [&str; 3] = ["space", "log", "memory"];
+
 fn form(place: &[String]) -> &'static str {
     let key = place.last().map(String::as_str).unwrap_or_default();
     match (place.first().map(String::as_str), key) {
         (Some("name"), _) => {
             "lowercase letters, digits and hyphens, 1 to 63, a letter or digit at each end"
         }
-        (Some("limits"), "space" | "log") => "a size like 10MB or 1GB",
+        (Some("limits"), k) if SIZES.contains(&k) => "a size like 10MB or 1GB",
         (Some("limits"), _) => "a duration like 30m or 1d",
         (_, "from" | "until") => "a date (2026-11-01) or a time (2026-11-01T09:00:00Z)",
         _ => "text of another form",
@@ -506,7 +513,7 @@ fn read_values(v: &Value, told: &[String]) -> Vec<Problem> {
                 continue;
             }
             let wrong = match k.as_str() {
-                "space" | "log" => crate::workspace::size(k, Some(t.into()), 0)
+                k if SIZES.contains(&k) => crate::workspace::size(k, Some(t.into()), 0)
                     .err()
                     .map(|_| format!("{}, not {}", form(&place), shown(x))),
                 "keep" | "quiet" | "most" | "history" => {

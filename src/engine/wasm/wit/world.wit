@@ -1,0 +1,14 @@
+package itero:action@0.1.0;
+
+/// What a step of a WebAssembly action can ask of itero.
+interface step {
+  /// Ends the run as "not yet": what it printed is its $output, and the step
+  /// runs again later, as an action that exits 75.
+  not-yet: func();
+}
+
+/// A component itero runs: a command, which may call itero's step.
+world action {
+  include wasi:cli/command@0.2.12;
+  import step;
+}

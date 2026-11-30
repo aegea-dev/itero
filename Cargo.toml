@@ -62,6 +62,11 @@ tungstenite = { version = "~0.30.0", default-features = false, features = ["hand
 sysinfo = { version = "~0.40.4", default-features = false, features = ["system"] }
 # #record-load: a past day's file of load results gzipped, in Rust
 flate2 = { version = "~1.1.11", default-features = false, features = ["rust_backend"] }
+# WebAssembly actions (engine/wasm): compiled once into .itero/wasm/, run in a
+# warm copy's worker. No `cache` feature: itero keeps its own file, and that
+# feature would bring C (zstd).
+wasmtime = { version = "~49.0.7", default-features = false, features = ["cranelift", "runtime", "component-model", "std", "parallel-compilation"] }
+wasmtime-wasi = { version = "~49.0.7", default-features = false, features = ["p1"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "~0.2.190"
@@ -86,3 +91,5 @@ tempfile = "~3.27.0"
 # keyring's own core: its in-memory store stands in for the OS secret store
 # in the tests of secrets
 keyring-core = "~1.0.1"
+# WebAssembly written as text, for the tests of modules itero refuses
+wat = "~1.263.0"

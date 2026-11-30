@@ -24,6 +24,7 @@ fn the_built_in_notify_shows_text() {
         waiting_since: None,
         quiet: 10,
         most: 10,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: String::new(),
     };
     assert_eq!(

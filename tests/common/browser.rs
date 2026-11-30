@@ -53,6 +53,7 @@ pub fn step_as(
         waiting_since: None,
         quiet: 60,
         most: 60,
+        memory_limit: itero::engine::wasm::MEMORY,
         now: String::new(),
     };
     match worker::run_step_telling(&r, told) {

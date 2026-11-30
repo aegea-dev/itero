@@ -1,0 +1,19 @@
+# A component for itero's tests, built into ../bileşen.wasm and committed (CI
+# has no WebAssembly toolchain):
+#   cargo build --release --target wasm32-wasip2 && cp target/wasm32-wasip2/release/bilesen.wasm ../bileşen.wasm
+[package]
+name = "bilesen"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+wit-bindgen = "~0.57.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# its own workspace, not itero's
+[workspace]
