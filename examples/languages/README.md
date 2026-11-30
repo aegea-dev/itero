@@ -12,6 +12,9 @@ bringing its own packages with its own tools; itero installs nothing.
   python/post-path, python/price       plain Python, no packages
   node/receipt                         Node, a single file, no packages
   sh/log-order                         a shell script
+  price-go                             WebAssembly, built from Go in
+                                       src/price-go/: `itero ws build` once
+                                       (needs Go 1.21 or later)
 
 Two workflows of several steps, run warm where they are Python or Node (a
 step's "warm": true keeps its action loaded between steps):
@@ -27,6 +30,7 @@ Run `itero ws daemon` in this folder, then from another terminal:
   itero ws emit --wait order.received '{"order": 43, "email": "ayse@example.com", "total": 120}'
   itero ws emit --wait post.drafted '{"title": "Çok Güzel Bir Başlık", "when": "yarın 15:00"}'
   itero ws emit --wait order.paid '{"order": 43, "email": "ayse@example.com", "total": 120}'
+  itero ws emit --wait price.requested '{"total": 120}'
   itero ws emit website.summarize '{"url": "https://www.rust-lang.org"}'
 The last one also needs LM Studio with a model, and its token as
 $$LM_STUDIO_TOKEN (see examples/page-summary); its summary shows in the

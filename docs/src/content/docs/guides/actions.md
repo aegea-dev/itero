@@ -388,8 +388,11 @@ $ itero ws build slugify
 built actions/slugify from src/slugify/ (Rust, 54 KB)
 ```
 
-A Rust or Go module is an ordinary program: it reads stdin and prints. A
-JavaScript or Python component is built against itero's world,
+A Rust or Go module is an ordinary program: it reads stdin and prints.
+`examples/languages` has one, `price-go`: `python/price` in Go, built from
+`src/price-go/` with `itero ws build`.
+
+A JavaScript or Python component is built against itero's world,
 [`world.wit`](https://github.com/aegea-dev/itero/blob/main/src/engine/wasm/wit/world.wit)
 (a `wasi:cli` command that may call itero's `step`), which the build writes
 into `.itero/wit/` with [WASI](https://github.com/WebAssembly/WASI) 0.2's
