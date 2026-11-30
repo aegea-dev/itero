@@ -70,6 +70,14 @@ jobs:
       # the warm actions' tests run uv scripts and projects
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
 
+      # the examples test builds the languages example's WebAssembly action
+      # from Go: Ubuntu's runner has go on its PATH, macOS's does not
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: runner.os == 'macOS'
+        with:
+          go-version: stable
+          cache: false
+
       - name: Tests
         run: make test
 

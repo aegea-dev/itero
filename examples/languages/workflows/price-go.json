@@ -1,0 +1,4 @@
+{
+  "on": [{ "event": "price.requested" }],
+  "steps": [{ "#price-go": { "args": { "order": "$event" } } }]
+}

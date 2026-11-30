@@ -25,7 +25,7 @@ it, and that is a legitimate outcome rather than a failure.
 
 ```bash
 make build-dev    # target/debug/itero
-make test         # the test suite
+make test         # the test suite (needs uv and Go)
 make fmt          # format; use this, not bare `cargo fmt`
 make fmt-check    # what CI runs
 make lint-check   # clippy, warnings fail

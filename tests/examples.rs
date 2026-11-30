@@ -1,4 +1,6 @@
-//! The examples: each reads as a workspace, and the order example runs.
+//! The examples: each reads as a workspace, and the order example runs. An
+//! example with WebAssembly actions in `src/` is built first, with the
+//! languages' own tools (Go for `languages`), as its README says.
 #![cfg(unix)]
 #[path = "common/browser.rs"]
 mod browser;
@@ -52,6 +54,9 @@ fn every_example_checks() {
     assert!(names.len() >= 4, "{names:?}");
     for name in names {
         let ws = copy(&name, d.path());
+        if ws.join("src").is_dir() {
+            itero(&ws, &["ws", "build"]);
+        }
         let out = String::from_utf8(itero(&ws, &["ws", "check"]).stdout).unwrap();
         assert!(!out.is_empty(), "{name}");
     }
