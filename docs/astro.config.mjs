@@ -74,6 +74,7 @@ export default defineConfig({
 								{ label: 'action (ac) ■', slug: 'commands/action' },
 								{ label: 'connector (cn) ▲', slug: 'commands/connector' },
 								{ label: 'event (ev)', slug: 'commands/event' },
+								{ label: 'build', slug: 'commands/build' },
 								{ label: 'check', slug: 'commands/check' },
 								{ label: 'which', slug: 'commands/which' },
 							],

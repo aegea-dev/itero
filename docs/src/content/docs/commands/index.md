@@ -37,6 +37,7 @@ command's options, and every command that prints something takes
 |---|---|
 | [`ws add`, `list`, `remove`](/commands/workspace/) | the machine's list of workspaces, which `itero daemon` runs |
 | [`ws info`](/commands/workspace/#info) | the workspace and its daemon: IDs, names, limits |
+| [`ws build`](/commands/build/) | builds your WebAssembly actions from their source in `src/` |
 | [`ws check`](/commands/check/) | reads your files before anything runs, and says what is wrong |
 | [`ws which`](/commands/which/) | where a workflow, action or connector of a name is |
 | [`ws emit`](/commands/emit/) | sends an event to this workspace, and says what it starts; `--wait` for the answer |

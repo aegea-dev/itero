@@ -454,6 +454,13 @@ pub enum WorkspaceCmd {
         #[arg(long)]
         json: bool,
     },
+    /// Build each folder in src/ into a WebAssembly action, by its language's own tool
+    Build {
+        /// One folder in src/, by its name; else every one
+        name: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Read every workflow, action and connector, before anything runs, and say what is wrong
     Check {
         #[arg(long)]
@@ -864,6 +871,7 @@ fn here_only(cmd: &Cmd) -> Option<&'static str> {
             WorkspaceCmd::Add => "ws add",
             WorkspaceCmd::Remove { .. } => "ws remove",
             WorkspaceCmd::Daemon { .. } => "ws daemon",
+            WorkspaceCmd::Build { .. } => "ws build",
             WorkspaceCmd::List { .. }
             | WorkspaceCmd::Secret { .. }
             | WorkspaceCmd::Apply { .. }
@@ -1278,6 +1286,10 @@ fn dispatch(cli: Cli) -> Result<()> {
                     apply::run(&to, &here.root, dry_run, json)?
                 }
                 WorkspaceCmd::Info { json } => top::info(&client()?, json)?,
+                // on this machine: here_only refuses a context
+                WorkspaceCmd::Build { name, json } => {
+                    top::build(&chosen()?, name.as_deref(), json)?
+                }
                 WorkspaceCmd::Check { json } => {
                     // a config with problems is told with everything else wrong
                     let c = match client() {

@@ -370,24 +370,61 @@ are WebAssembly's (`\0asm`). itero runs it itself, with nothing to install on
 the machine: no interpreter, no runtime. The same file runs on macOS and
 Linux, on Intel and ARM.
 
-```sh
-cargo build --release --target wasm32-wasip1   # Rust: a wasip1 module
-cp target/wasm32-wasip1/release/slugify.wasm actions/slugify
-chmod +x actions/slugify
+Write its source in `src/<name>/` and build it with
+[`itero ws build`](/commands/build/), which builds every folder in `src/`
+(or `itero ws build <name>`, the one). It runs the language's own tool,
+checks the module as `itero ws check` does, and puts it at
+`actions/<name>`:
+
+| `src/<name>/` holds | What it builds | With |
+|---|---|---|
+| `Cargo.toml` | a Rust wasip1 module | `cargo build --release --target wasm32-wasip1` |
+| `go.mod` | a Go wasip1 module | `GOOS=wasip1 GOARCH=wasm go build` |
+| `app.js` | a JavaScript component | [ComponentizeJS](https://github.com/bytecodealliance/ComponentizeJS)'s `jco componentize` |
+| `app.py` | a Python component | [componentize-py](https://github.com/bytecodealliance/componentize-py) |
+
+```
+$ itero ws build slugify
+built actions/slugify from src/slugify/ (Rust, 54 KB)
 ```
 
-```sh
-GOOS=wasip1 GOARCH=wasm go build -o actions/slugify .   # Go
-chmod +x actions/slugify
-```
-
-JavaScript and Python build as components, with
-[ComponentizeJS](https://github.com/bytecodealliance/ComponentizeJS) and
-[componentize-py](https://github.com/bytecodealliance/componentize-py),
-against itero's world,
+A Rust or Go module is an ordinary program: it reads stdin and prints. A
+JavaScript or Python component is built against itero's world,
 [`world.wit`](https://github.com/aegea-dev/itero/blob/main/src/engine/wasm/wit/world.wit)
-(a `wasi:cli` command that may call itero's `step`), with
-[WASI](https://github.com/WebAssembly/WASI) 0.2's WIT beside it in `deps/`.
+(a `wasi:cli` command that may call itero's `step`), which the build writes
+into `.itero/wit/` with [WASI](https://github.com/WebAssembly/WASI) 0.2's
+WIT; it exports `run`:
+
+```python
+# src/slugify/app.py
+import json
+import sys
+from wit_world import exports
+
+class Run(exports.Run):
+    def run(self) -> None:
+        args = json.loads(sys.stdin.read())["args"]
+        print(json.dumps({"ok": True}))
+```
+
+```js
+// src/slugify/app.js
+import { getStdin } from 'wasi:cli/stdin@0.2.12';
+export const run = {
+  run() {
+    const s = getStdin();
+    const parts = [];
+    for (;;) {
+      try { const b = s.blockingRead(65536n); if (b.length === 0) break; parts.push(b); } catch (e) { break; }
+    }
+    const input = JSON.parse(new TextDecoder().decode(Uint8Array.from(parts.flatMap(p => Array.from(p)))));
+    console.log(JSON.stringify({ ok: true }));
+  }
+};
+```
+
+A module built another way is an action too: any executable file in
+`actions/` that starts with `\0asm`.
 
 It is written as any step, and gets what any action gets: its args as
 environment variables and `{"args": ...}` on stdin, `ITERO_MEMORY` and
