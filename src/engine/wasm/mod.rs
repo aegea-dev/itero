@@ -3,6 +3,7 @@
 //! fresh one. Here: what is one, compiling it once into `.itero/wasm/`, and
 //! the load `ws check`, the copy and the worker share, so what one refuses
 //! the others refuse.
+pub mod build;
 pub mod run;
 
 use sha2::Digest;
@@ -25,8 +26,28 @@ pub fn memory_default() -> u64 {
     MEMORY
 }
 
-/// The interface of itero's world (`wit/world.wit`) a component calls.
+/// itero's world and the WASI files it includes, as a component's build is
+/// given them: (path under `wit/`, text).
+pub const WIT: &[(&str, &str)] = &[
+    ("world.wit", include_str!("wit/world.wit")),
+    ("deps/cli.wit", include_str!("wit/deps/cli.wit")),
+    ("deps/clocks.wit", include_str!("wit/deps/clocks.wit")),
+    (
+        "deps/filesystem.wit",
+        include_str!("wit/deps/filesystem.wit"),
+    ),
+    ("deps/io.wit", include_str!("wit/deps/io.wit")),
+    ("deps/random.wit", include_str!("wit/deps/random.wit")),
+    ("deps/sockets.wit", include_str!("wit/deps/sockets.wit")),
+];
+
+/// The interface of itero's world a component calls.
 const STEP: &str = "itero:action/step@0.1.0";
+
+/// A sum as text: two hex digits a byte.
+pub(crate) fn hex(sum: &[u8]) -> String {
+    sum.iter().map(|b| format!("{b:02x}")).collect()
+}
 
 /// Whether `file` is WebAssembly: its first four bytes are `\0asm`.
 pub fn is_module(file: &Path) -> bool {
@@ -120,10 +141,7 @@ pub fn load_telling(root: &Path, file: &Path) -> Result<(Loaded, bool), String> 
     std::fs::create_dir_all(&dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
     let cache = dir.join(format!("{name}.cwasm"));
     let sum_file = dir.join(format!("{name}.sha256"));
-    let sum: String = sha2::Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let sum = hex(&sha2::Sha256::digest(&bytes));
     let component = is_component(&bytes);
     let e = engine();
     let mapped = |path: &Path| -> wasmtime::Result<Compiled> {

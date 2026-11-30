@@ -9,6 +9,40 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
+/// `itero ws build`: a line for each action as it is built or found up to
+/// date, then every problem as `ws check` tells them; or all of it as JSON.
+/// Exits 1 when a folder could not be built.
+pub fn build(ws: &crate::workspace::Workspace, name: Option<&str>, json: bool) -> Result<()> {
+    let report = crate::engine::wasm::build::build(ws, name, |b| {
+        if json {
+            return;
+        }
+        if b.up_to_date {
+            println!("{} is up to date with src/{}/", b.file.display(), b.action);
+        } else {
+            println!(
+                "built {} from src/{}/ ({}, {} KB)",
+                b.file.display(),
+                b.action,
+                b.language.name(),
+                b.bytes.div_ceil(1024)
+            );
+        }
+    })
+    .map_err(anyhow::Error::msg)?;
+    if json {
+        println!("{}", serde_json::to_string(&report)?);
+    } else if !report.errors.is_empty() || !report.warnings.is_empty() {
+        crate::answer::workspace::say(&report.errors, &report.warnings);
+    } else if report.built.is_empty() {
+        crate::say!("nothing to build: no folder in src/");
+    }
+    if !report.errors.is_empty() {
+        std::process::exit(1);
+    }
+    Ok(())
+}
+
 /// Reads every workflow, action and connector and says what is wrong:
 /// every problem, each with its address, then how many; what it found is
 /// printed when nothing is wrong.
