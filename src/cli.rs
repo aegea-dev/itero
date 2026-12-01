@@ -494,13 +494,13 @@ pub enum WorkspaceCmd {
         #[command(subcommand)]
         cmd: ActionCmd,
     },
-    /// The connectors, and their args
     /// The events no daemon has handled yet, and cancelling one
     #[command(visible_alias = "ev")]
     Event {
         #[command(subcommand)]
         cmd: EventCmd,
     },
+    /// The connectors, and their args
     #[command(visible_alias = "cn")]
     Connector {
         #[command(subcommand)]
@@ -1706,5 +1706,32 @@ fn warm_worker() -> Result<()> {
         };
         let line = serde_json::json!({ "answer": answer, "keep": end.keep, "why": end.why_not });
         println!("done {line}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every command's subcommands, at every depth, say what they are:
+    /// a doc comment that moved off its command leaves it blank in help.
+    #[test]
+    fn every_subcommand_has_its_own_text() {
+        fn walk(c: &clap::Command, at: &str, blank: &mut Vec<String>) {
+            // clap's own help repeats the tree
+            for s in c
+                .get_subcommands()
+                .filter(|s| !s.is_hide_set() && s.get_name() != "help")
+            {
+                let here = format!("{at} {}", s.get_name());
+                if s.get_about()
+                    .is_none_or(|a| a.to_string().trim().is_empty())
+                {
+                    blank.push(here.clone());
+                }
+                walk(s, &here, blank);
+            }
+        }
+        let mut blank = Vec::new();
+        walk(&super::command(), "itero", &mut blank);
+        assert!(blank.is_empty(), "no help text: {blank:?}");
     }
 }
